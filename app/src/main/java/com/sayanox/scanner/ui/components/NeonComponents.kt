@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,10 +36,13 @@ fun NeonCard(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(12.dp),
     borderColor: Color = NeonCyan.copy(alpha = 0.45f),
+    onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
+    val clickMod = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     Surface(
         modifier = modifier
+            .then(clickMod)
             .border(1.dp, borderColor, shape),
         shape = shape,
         color = DarkCard,

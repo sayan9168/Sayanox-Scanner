@@ -6,6 +6,7 @@
   --cyan: #00f5ff;
   --magenta: #ff00e5;
   --green: #39ff14;
+  --orange: #ff6b00;
   --text: #e8e8f0;
   --muted: #9a9ab0;
   --dim: #5a5a70;
@@ -294,6 +295,7 @@ body {
 .card-icon.cyan { color: var(--cyan); }
 .card-icon.magenta { color: var(--magenta); }
 .card-icon.green { color: var(--green); }
+.card-icon.orange { color: var(--orange); }
 
 .card h3 {
   font-family: var(--font-mono);

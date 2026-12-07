@@ -7,6 +7,7 @@ data class PortResult(
     val port: Int,
     val isOpen: Boolean,
     val latencyMs: Long = -1,
+    val banner: String? = null,
     val serviceHint: String = guessService(port)
 ) {
     companion object {
@@ -53,7 +54,10 @@ data class ScanSession(
     val startTimeMs: Long = 0L,
     val elapsedMs: Long = 0L,
     val portsPerSecond: Float = 0f,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val resolvedIp: String? = null,
+    val resolvedDnsMs: Long? = null,
+    val isResolving: Boolean = false
 ) {
     val progress: Float
         get() = if (totalPorts == 0) 0f else scannedPorts.toFloat() / totalPorts

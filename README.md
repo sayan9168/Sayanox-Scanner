@@ -29,7 +29,13 @@ It performs pure **TCP connect scans** using standard Java sockets. No Nmap bina
 | **Multi-Profile Scanning** | Common (Top 20), Well-Known (1–1023), Registered, Full (1–65535), Custom range |
 | **Real-time Metrics** | Ports/sec rate, elapsed time, progress bar with neon glow |
 | **Open Port Categorization** | Automatic service hints (SSH, HTTP, MySQL, RDP, Redis, etc.) |
+| **Service Banner Grabbing** | Reads service banners (HTTP HEAD, SSH/FTP/SMTP greetings, Redis PING) from open ports |
 | **Latency Tracking** | Millisecond response time for every open port |
+| **DNS Resolver** | One-tap hostname → IP resolution with DNS latency display |
+| **LAN Discovery** | Root-free TCP ping sweep of your /24 subnet; tap a live host to target it |
+| **Scan History** | Last 20 scans persisted on-device; tap an entry to restore target + profile |
+| **Report Export** | Copy or share a full scan report (ports, latency, banners) as plain text |
+| **Tunable Scan Engine** | Adjustable connect timeout (100–5000 ms) & concurrency (4–256 sockets), persisted |
 | **Cyber-Neon UI** | Pure dark theme with cyan / magenta / green neon accents, monospace typography |
 | **Concurrent Engine** | Configurable parallelism (default 48 concurrent sockets) + timeout control |
 | **Stop / Resume friendly** | Cancel mid-scan safely |
@@ -79,15 +85,22 @@ Sayanox-Scanner/
 │   │   ├── java/com/sayanox/scanner/
 │   │   │   ├── domain/               # Pure business logic
 │   │   │   │   ├── PortProfile.kt
-│   │   │   │   ├── PortScanner.kt    # Core concurrent TCP scanner
+│   │   │   │   ├── PortScanner.kt    # Core concurrent TCP scanner + banner grab
+│   │   │   │   ├── LanDiscovery.kt   # Root-free /24 TCP ping sweep
+│   │   │   │   ├── ScanHistoryEntry.kt
 │   │   │   │   └── ScanResult.kt
+│   │   │   ├── data/
+│   │   │   │   └── HistoryStore.kt   # DataStore: history + settings persistence
 │   │   │   ├── ui/
 │   │   │   │   ├── components/       # NeonCard, Progress, Stats
 │   │   │   │   ├── screens/
-│   │   │   │   │   └── ScannerScreen.kt
+│   │   │   │   │   ├── ScannerScreen.kt
+│   │   │   │   │   ├── LanScreen.kt
+│   │   │   │   │   └── HistoryScreen.kt
 │   │   │   │   ├── theme/            # Cyber-neon colors & typography
 │   │   │   │   └── ScannerViewModel.kt
-│   │   │   ├── MainActivity.kt
+│   │   │   ├── util/NetworkUtils.kt  # IPv4 validation, DNS resolve, local IP
+│   │   │   ├── MainActivity.kt       # Bottom-nav host (SCAN / LAN / HISTORY)
 │   │   │   └── SayanoxApp.kt
 │   │   ├── res/                      # Icons, themes, strings
 │   │   └── AndroidManifest.xml
