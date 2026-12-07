@@ -26,11 +26,30 @@ jobs:
 
       - name: Build with Gradle
         run: |
-          if [ -f "./gradlew" ]; then
-            ./gradlew assembleDebug --stacktrace
-          else
+          if [ ! -f "./gradlew" ]; then
             echo "gradlew not present yet – skipping full build"
+            exit 0
           fi
+          set +e
+          ./gradlew assembleDebug --stacktrace > build.log 2>&1
+          status=$?
+          set -e
+          if [ $status -ne 0 ]; then
+            echo "::error::Gradle build failed (exit $status). Last lines:"
+            # Surface the real error as annotations (compile errors start with 'e: ', Gradle with 'FAILURE')
+            grep -E "^(e: |FAILURE:|What went wrong|\* Exception|Caused by:)" build.log | head -20 | while IFS= read -r line; do
+              echo "::error::${line//'%'/%%}"
+            done
+            {
+              echo "### Gradle build failed — tail of build.log"
+              echo '```'
+              tail -n 80 build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            tail -n 80 build.log
+            exit $status
+          fi
+          tail -n 20 build.log
 
       - name: Upload Debug APK
         if: success()
