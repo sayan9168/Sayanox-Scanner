@@ -35,18 +35,25 @@ jobs:
           status=$?
           set -e
           if [ $status -ne 0 ]; then
-            echo "::error::Gradle build failed (exit $status). Last lines:"
-            # Surface the real error as annotations (compile errors start with 'e: ', Gradle with 'FAILURE')
-            grep -E "^(e: |FAILURE:|What went wrong|\* Exception|Caused by:)" build.log | head -20 | while IFS= read -r line; do
-              echo "::error::${line//'%'/%%}"
-            done
+            grep -E "^e: " build.log > errors.txt || true
             {
-              echo "### Gradle build failed — tail of build.log"
+              echo "### Kotlin compiler errors"
               echo '```'
-              tail -n 80 build.log
+              cat errors.txt
+              echo '```'
+              echo "### Tail of build.log"
+              echo '```'
+              tail -n 60 build.log
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            tail -n 80 build.log
+            # ONE annotation with ALL errors — GitHub caps annotations at 10/step
+            python3 -c "
+import pathlib
+text = pathlib.Path('errors.txt').read_text() or pathlib.Path('build.log').read_text()[-4000:]
+enc = text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+print(f'::error title=Kotlin compile errors::{enc}')
+"
+            tail -n 60 build.log
             exit $status
           fi
           tail -n 20 build.log

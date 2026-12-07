@@ -53,7 +53,7 @@ object LanDiscovery {
             val sem = Semaphore(MAX_CONCURRENT_HOSTS)
             val jobs = targets.map { ip ->
                 async(Dispatchers.IO) {
-                    withPermit(sem) {
+                    sem.withPermit {
                         if (isAlive(ip)) alive.add(ip)
                         val c = checked.incrementAndGet()
                         onProgress(c, alive.size)
