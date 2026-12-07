@@ -26,11 +26,33 @@ jobs:
 
       - name: Build with Gradle
         run: |
-          if [ -f "./gradlew" ]; then
-            ./gradlew assembleDebug --stacktrace
-          else
+          if [ ! -f "./gradlew" ]; then
             echo "gradlew not present yet – skipping full build"
+            exit 0
           fi
+          set +e
+          ./gradlew assembleDebug --stacktrace > build.log 2>&1
+          status=$?
+          set -e
+          if [ $status -ne 0 ]; then
+            grep -E "^e: " build.log > errors.txt || true
+            {
+              echo "### Kotlin compiler errors"
+              echo '```'
+              cat errors.txt
+              echo '```'
+              echo "### Tail of build.log"
+              echo '```'
+              tail -n 60 build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            if [ -s errors.txt ]; then src=errors.txt; else src=build.log; fi
+            msg=$(tail -n 100 "$src" | awk '{gsub(/%/,"%%"); gsub(/\r/,"%0D"); printf "%s%%0A",$0}')
+            echo "::error title=Kotlin compile errors::${msg}"
+            tail -n 60 build.log
+            exit $status
+          fi
+          tail -n 20 build.log
 
       - name: Upload Debug APK
         if: success()
