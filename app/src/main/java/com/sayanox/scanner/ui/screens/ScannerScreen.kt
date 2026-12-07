@@ -1,5 +1,9 @@
 package com.sayanox.scanner.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,8 +20,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,6 +36,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -41,8 +50,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sayanox.scanner.domain.PortProfile
@@ -56,9 +67,11 @@ import com.sayanox.scanner.ui.theme.DarkBackground
 import com.sayanox.scanner.ui.theme.NeonCyan
 import com.sayanox.scanner.ui.theme.NeonGreen
 import com.sayanox.scanner.ui.theme.NeonMagenta
+import com.sayanox.scanner.ui.theme.NeonOrange
 import com.sayanox.scanner.ui.theme.TextMuted
 import com.sayanox.scanner.ui.theme.TextPrimary
 import com.sayanox.scanner.ui.theme.TextSecondary
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,8 +79,11 @@ fun ScannerScreen(
     viewModel: ScannerViewModel = viewModel()
 ) {
     val session by viewModel.session.collectAsState()
+    val settings by viewModel.settings.collectAsState()
     var customFrom by remember { mutableStateOf("1") }
     var customTo by remember { mutableStateOf("1024") }
+    var showSettings by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     Scaffold(
         topBar = {
@@ -81,6 +97,13 @@ fun ScannerScreen(
                     )
                 },
                 actions = {
+                    IconButton(onClick = { showSettings = !showSettings }) {
+                        Icon(
+                            imageVector = Icons.Outlined.Settings,
+                            contentDescription = "Scan settings",
+                            tint = if (showSettings) NeonCyan else TextSecondary
+                        )
+                    }
                     IconButton(onClick = { viewModel.reset() }) {
                         Icon(
                             imageVector = Icons.Outlined.Refresh,
@@ -121,7 +144,87 @@ fun ScannerScreen(
                 shape = RoundedCornerShape(10.dp)
             )
 
-            Spacer(Modifier.height(20.dp))
+            // DNS resolver row
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = when {
+                        session.isResolving -> "resolving…"
+                        session.resolvedIp != null ->
+                            "→ ${session.resolvedIp}  ·  DNS ${session.resolvedDnsMs ?: 0} ms"
+                        else -> "resolve hostname before scan"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = when {
+                        session.resolvedIp != null -> NeonGreen
+                        else -> TextMuted
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButtonSmall(
+                    label = "RESOLVE",
+                    enabled = !session.isRunning && session.target.isNotBlank() && !session.isResolving,
+                    onClick = { viewModel.resolveTarget() }
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            // Collapsible scan settings
+            AnimatedVisibility(visible = showSettings) {
+                NeonCard(
+                    borderColor = NeonOrange.copy(alpha = 0.4f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(14.dp)) {
+                        SectionHeader("SCAN SETTINGS")
+                        Text(
+                            "Timeout: ${settings.timeoutMs} ms",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextSecondary
+                        )
+                        Slider(
+                            value = settings.timeoutMs.toFloat().coerceIn(100f, 5000f),
+                            onValueChange = { viewModel.updateTimeout(it.roundToInt()) },
+                            valueRange = 100f..5000f,
+                            enabled = !session.isRunning,
+                            colors = SliderDefaults.colors(
+                                thumbColor = NeonOrange,
+                                activeTrackColor = NeonOrange,
+                                inactiveTrackColor = NeonOrange.copy(alpha = 0.2f)
+                            )
+                        )
+                        Text(
+                            "Concurrency: ${settings.maxConcurrent} sockets",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextSecondary
+                        )
+                        Slider(
+                            value = settings.maxConcurrent.toFloat().coerceIn(4f, 256f),
+                            onValueChange = { viewModel.updateConcurrency(it.roundToInt()) },
+                            valueRange = 4f..256f,
+                            enabled = !session.isRunning,
+                            colors = SliderDefaults.colors(
+                                thumbColor = NeonMagenta,
+                                activeTrackColor = NeonMagenta,
+                                inactiveTrackColor = NeonMagenta.copy(alpha = 0.2f)
+                            )
+                        )
+                        Text(
+                            "Settings persist across sessions.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextMuted
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
 
             SectionHeader("SCAN PROFILE")
             Row(
@@ -290,6 +393,47 @@ fun ScannerScreen(
                 )
             }
 
+            if (session.isCompleted && (session.openPorts.isNotEmpty() || session.scannedPorts > 0)) {
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = { copyReport(context, viewModel.buildReport()) },
+                        enabled = session.isCompleted && session.scannedPorts > 0,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NeonGreen.copy(alpha = 0.15f),
+                            contentColor = NeonGreen,
+                            disabledContainerColor = Color.White.copy(alpha = 0.05f),
+                            disabledContentColor = TextMuted
+                        ),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.height(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("COPY", style = MaterialTheme.typography.labelLarge)
+                    }
+                    Button(
+                        onClick = { shareReport(context, viewModel.buildReport()) },
+                        enabled = session.isCompleted && session.scannedPorts > 0,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NeonCyan.copy(alpha = 0.15f),
+                            contentColor = NeonCyan,
+                            disabledContainerColor = Color.White.copy(alpha = 0.05f),
+                            disabledContentColor = TextMuted
+                        ),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.height(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("SHARE", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+
             if (session.openPorts.isNotEmpty()) {
                 Spacer(Modifier.height(24.dp))
                 SectionHeader("OPEN PORTS (${session.openCount})")
@@ -311,27 +455,77 @@ fun ScannerScreen(
 }
 
 @Composable
+private fun TextButtonSmall(
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    androidx.compose.material3.TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (enabled) NeonCyan else TextMuted,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
 private fun OpenPortRow(result: PortResult) {
     NeonCard(
         borderColor = NeonGreen.copy(alpha = 0.4f),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
-            Column {
-                Text(text = "PORT ${result.port}", style = MaterialTheme.typography.titleMedium, color = NeonGreen, fontWeight = FontWeight.Bold)
-                Text(text = result.serviceHint, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(text = "PORT ${result.port}", style = MaterialTheme.typography.titleMedium, color = NeonGreen, fontWeight = FontWeight.Bold)
+                    Text(text = result.serviceHint, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                }
+                if (result.latencyMs >= 0) {
+                    Text(text = "${result.latencyMs} ms", style = MaterialTheme.typography.labelLarge, color = NeonCyan)
+                }
             }
-            if (result.latencyMs >= 0) {
-                Text(text = "${result.latencyMs} ms", style = MaterialTheme.typography.labelLarge, color = NeonCyan)
+            result.banner?.let { banner ->
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "» $banner",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = NeonOrange,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
+}
+
+private fun copyReport(context: Context, report: String) {
+    if (report.isBlank()) return
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText("Sayanox scan report", report))
+}
+
+private fun shareReport(context: Context, report: String) {
+    if (report.isBlank()) return
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, "Sayanox Scanner report")
+        putExtra(Intent.EXTRA_TEXT, report)
+    }
+    context.startActivity(Intent.createChooser(intent, "Share scan report"))
 }
 
 private fun formatMs(ms: Long): String {
